@@ -38,10 +38,11 @@ body.wd{background:#f3efe6}
 body.wd main{max-width:520px;padding:0}
 body.wd .brand,body.wd #s-loading{display:none}
 body.wd #s-error{padding:28px 20px}
-.wd-head{background:#204127;color:#e8e3d6;padding:36px 24px 26px}
-.wd-logo{display:block;width:76px;height:76px;margin:-12px 0 0 -4px}
-.wd-ttl{font-family:"Hina Mincho","Hiragino Mincho ProN","Yu Mincho",serif;font-size:30px;line-height:1.2;margin:16px 0 6px;font-weight:400}
-.wd-jp{font-size:12px;letter-spacing:.4em;opacity:.75}
+.wd-head{background:#204127;color:#e8e3d6;padding:24px 24px 24px;text-align:center}
+.wd-logo{display:block;width:72px;height:72px;margin:0 auto}
+/* The Shoe Wardrobe のロゴ（logo-tsw.png。元の画像は TSW.logo.png。下線の下に白で「靴の記録」も入っている） */
+.wd-ttl{margin:14px 0 8px;line-height:0}
+.wd-ttl img{display:block;width:200px;max-width:70%;height:auto;margin:0 auto}
 .wd-hello{font-size:14px;margin-top:22px;opacity:.9;min-height:1.7em}
 .wd-list{padding:18px 16px 40px}
 .wd-list p{margin:0 0 14px}
@@ -165,8 +166,7 @@ body.wd #s-error{padding:28px 20px}
   <section id="s-wardrobe" hidden>
     <div class="wd-head">
       <img class="wd-logo" src="logo-color.png" alt="ShoeRoom 沓">
-      <h1 class="wd-ttl">The Shoe Wardrobe</h1>
-      <div class="wd-jp">靴の記録</div>
+      <h1 class="wd-ttl"><img src="logo-tsw.png" alt="The Shoe Wardrobe 靴の記録"></h1>
       <div class="wd-hello" id="w-hello"></div>
     </div>
     <div class="wd-list">
@@ -504,7 +504,7 @@ function wardrobeFrame() {
   document.title = 'The Shoe Wardrobe ｜ ShoeRoom 沓';
   const f = document.createElement('link');
   f.rel = 'stylesheet';
-  f.href = 'https://fonts.googleapis.com/css2?family=Hina+Mincho&family=Lato:wght@400;700&display=swap';
+  f.href = 'https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap';
   document.head.appendChild(f);
   show('s-wardrobe');
 }
