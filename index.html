@@ -74,6 +74,31 @@ body.wd #s-error{padding:28px 20px}
 .shoe.ghost{cursor:default;height:118px;background:linear-gradient(90deg,#fff 0%,#f7f3ec 50%,#fff 100%);background-size:200% 100%;animation:shine 1.4s linear infinite}
 @keyframes shine{from{background-position:200% 0}to{background-position:0 0}}
 .wd-note{font-size:12px;color:var(--mute);text-align:center;margin-top:6px}
+/* 段階4-1の②：買った時期・この靴の話（開いたときだけ出る） */
+.shoe .more{display:none;margin-top:12px}
+.shoe.open .more{display:block}
+.shoe .sec{border-top:1px solid #eee8dc;padding-top:10px;margin-top:10px}
+.shoe .sec:first-child{border-top:0;padding-top:0;margin-top:0}
+.shoe .sh{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#43676b;letter-spacing:.05em;margin-bottom:4px}
+.shoe .val{font-size:14px;white-space:pre-wrap;word-break:break-word}
+.shoe .val.none{color:#a89f8f;font-size:13px}
+.shoe .tale{display:block;width:100%;text-align:left;background:#f7f3ec;border:0;border-radius:10px;padding:10px 12px;margin:6px 0 0;font:inherit;color:inherit;cursor:pointer}
+.shoe .tale .d{display:block;font-family:Lato,sans-serif;font-size:11px;color:var(--mute)}
+.shoe .tale .t{font-size:14px;white-space:pre-wrap;word-break:break-word}
+.lk{background:none;border:0;padding:4px 0 4px 10px;font:inherit;font-size:13px;color:#204127;font-weight:700;cursor:pointer}
+.add{display:block;width:100%;margin-top:8px;padding:10px;border:1px dashed #c9bd9c;border-radius:10px;background:none;font:inherit;font-size:14px;color:#204127;cursor:pointer}
+.shoe .hl{font-size:12px;color:#43676b;letter-spacing:.05em;margin-top:14px}
+.shoe .more ul{display:block}
+/* 書く小窓（下から出る） */
+.sheet-bg{position:fixed;inset:0;background:rgba(20,24,20,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{font-size:17px;margin:0 0 2px}
+.sheet .for{font-size:12px;color:var(--mute);margin-bottom:12px}
+.sheet textarea{display:block;width:100%;min-height:150px;margin-top:6px;padding:12px 14px;font-size:16px;font-family:inherit;line-height:1.6;border:1px solid var(--line);border-radius:10px;resize:vertical}
+.sheet .cnt{text-align:right;font-size:12px;color:var(--mute);margin:-10px 0 10px}
+.sheet .row2{display:flex;gap:10px}
+.sheet .row2 .btn{margin-top:6px}
+.sheet .del{background:none;border:0;color:var(--ox);font-size:14px;margin:14px auto 0;display:block;cursor:pointer}
 </style>
 </head>
 <body>
@@ -154,6 +179,7 @@ body.wd #s-error{padding:28px 20px}
       </div>
       <div class="wd-note" id="w-note" hidden></div>
     </div>
+    <div id="w-sheet"></div>
   </section>
 
   <section id="s-error" hidden>
@@ -307,12 +333,43 @@ function shoeCard(s, open) {
   }
   card.appendChild(top);
 
-  const hist = s.history || [];
+  const hist = s.history || [], tales = s.tales || [];
   if (hist.length) {
     const h0 = hist[0], latest = el('div', 'latest');
     latest.appendChild(el('span', 'd', ymdDot(h0.date)));
     latest.appendChild(document.createTextNode((h0.holding ? 'お預かり中　' : '') + h0.menus.join('・')));
     card.appendChild(latest);
+  }
+
+  // 開いたときだけ出るところ：買った時期・この靴の話（お客さんが書ける）・これまでのご依頼
+  const more = el('div', 'more');
+  const sb = el('div', 'sec'), sbh = el('div', 'sh');
+  sbh.appendChild(el('span', '', '買った時期'));
+  const sbBtn = el('button', 'lk', s.bought ? '直す' : '書く');
+  sbBtn.onclick = e => { e.stopPropagation(); boughtSheet(s); };
+  sbh.appendChild(sbBtn);
+  sb.appendChild(sbh);
+  sb.appendChild(el('div', 'val' + (s.bought ? '' : ' none'), s.bought || 'まだ書かれていません（例：2019年ごろ、就職祝いで）'));
+  more.appendChild(sb);
+
+  const st = el('div', 'sec'), sth = el('div', 'sh');
+  sth.appendChild(el('span', '', 'この靴の話'));
+  st.appendChild(sth);
+  if (!tales.length) st.appendChild(el('div', 'val none', '思い出や、この靴とのエピソードを残せます。'));
+  tales.forEach(t => {
+    const b = el('button', 'tale');
+    b.appendChild(el('span', 'd', jpDate(t.date)));
+    b.appendChild(el('span', 't', t.text));
+    b.onclick = e => { e.stopPropagation(); taleSheet(s, t); };
+    st.appendChild(b);
+  });
+  const add = el('button', 'add', '＋ 話を書く');
+  add.onclick = e => { e.stopPropagation(); taleSheet(s, null); };
+  st.appendChild(add);
+  more.appendChild(st);
+
+  if (hist.length) {
+    more.appendChild(el('div', 'hl', 'これまでのご依頼'));
     const ul = el('ul');
     hist.forEach(h => {
       const li = el('li', h.holding ? 'h' : '');
@@ -320,14 +377,106 @@ function shoeCard(s, open) {
       li.appendChild(document.createTextNode(h.menus.join('・')));
       ul.appendChild(li);
     });
-    card.appendChild(ul);
-    const foot = el('div', 'foot');
-    foot.appendChild(el('span', '', 'これまでのご依頼 ' + hist.length + '件'));
-    foot.appendChild(el('span', 'chev', '⌄'));
-    card.appendChild(foot);
-    card.onclick = () => card.classList.toggle('open');
+    more.appendChild(ul);
   }
+  card.appendChild(more);
+
+  const foot = el('div', 'foot');
+  foot.appendChild(el('span', '', ['ご依頼 ' + hist.length + '件', tales.length ? '話 ' + tales.length + '件' : ''].filter(Boolean).join('・')));
+  foot.appendChild(el('span', 'chev', '⌄'));
+  card.appendChild(foot);
+  card.onclick = () => card.classList.toggle('open');
   return card;
+}
+
+// ---- 書く小窓（段階4-1の②）。保存すると LINE窓口が新しい内容を返すので、そのまま表示を差し替える ----
+const TALE_MAX = 500, BOUGHT_MAX = 40;
+const todayYmd = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const shoeTitle = s => [s.brand, s.model].filter(Boolean).join(' ') || 'お預かりした靴';
+function closeSheet() { $('w-sheet').textContent = ''; document.body.style.overflow = ''; }
+function openSheet(title, s, body) {
+  const bg = el('div', 'sheet-bg'), sh = el('div', 'sheet');
+  bg.onclick = e => { if (e.target === bg) closeSheet(); };
+  sh.appendChild(el('h2', '', title));
+  sh.appendChild(el('div', 'for', 'No.' + String(s.no).padStart(2, '0') + '　' + shoeTitle(s)));
+  const err = el('div', 'err'); err.hidden = true;
+  sh.appendChild(err);
+  body(sh, err);
+  bg.appendChild(sh);
+  const box = $('w-sheet');
+  box.textContent = '';
+  box.appendChild(bg);
+  document.body.style.overflow = 'hidden';
+}
+function sheetButtons(sh, label, onSave) {
+  const row = el('div', 'row2');
+  const cancel = el('button', 'btn', 'やめる');
+  cancel.onclick = closeSheet;
+  const save = el('button', 'btn main', label);
+  save.onclick = () => onSave(save);
+  row.appendChild(cancel); row.appendChild(save);
+  sh.appendChild(row);
+}
+// 保存・消すの共通。うまくいけば表示を差し替えて小窓を閉じる
+async function wdSend(btn, err, action, data, busyText) {
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = busyText;
+  err.hidden = true;
+  try {
+    const r = await api(action, data);
+    if (!r.ok) { err.textContent = r.error; err.hidden = false; return; }
+    renderWardrobe(r);
+    saveCache(r);
+    closeSheet();
+  } catch (e) {
+    err.textContent = '通信がうまくいきませんでした。電波のよいところで、もう一度お試しください。';
+    err.hidden = false;
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+function boughtSheet(s) {
+  openSheet('買った時期', s, (sh, err) => {
+    const lab = el('label', '', 'いつ・どんなときに');
+    const inp = el('input');
+    inp.maxLength = BOUGHT_MAX;
+    inp.placeholder = '例：2019年ごろ、就職祝いで';
+    inp.value = s.bought || '';
+    lab.appendChild(inp);
+    sh.appendChild(lab);
+    sheetButtons(sh, '保存する', btn => wdSend(btn, err, 'bought', { shoeId: s.id, bought: inp.value.trim() }, '保存しています…'));
+  });
+}
+function taleSheet(s, t) {
+  openSheet(t ? '話を直す' : 'この靴の話を書く', s, (sh, err) => {
+    const lab = el('label', '', '思い出・エピソード');
+    const ta = el('textarea');
+    ta.maxLength = TALE_MAX;
+    ta.placeholder = '例：父から譲り受けた靴。成人式の日にはじめて履きました。';
+    ta.value = t ? t.text : '';
+    lab.appendChild(ta);
+    sh.appendChild(lab);
+    const cnt = el('div', 'cnt');
+    const count = () => { cnt.textContent = ta.value.length + ' / ' + TALE_MAX + '文字'; };
+    ta.oninput = count; count();
+    sh.appendChild(cnt);
+    const dl = el('label', '', '日付');
+    const di = el('input');
+    di.type = 'date';
+    di.max = todayYmd();
+    di.value = t ? t.date : todayYmd();
+    dl.appendChild(di);
+    sh.appendChild(dl);
+    sheetButtons(sh, '保存する', btn => {
+      if (!ta.value.trim()) { err.textContent = '話の内容を書いてください。'; err.hidden = false; return; }
+      wdSend(btn, err, 'taleSave', { id: t ? t.id : '', shoeId: s.id, text: ta.value, date: di.value }, '保存しています…');
+    });
+    if (t) {
+      const del = el('button', 'del', 'この話を消す');
+      del.onclick = () => { if (confirm('この話を消します。よろしいですか？')) wdSend(del, err, 'taleDelete', { id: t.id }, '消しています…'); };
+      sh.appendChild(del);
+    }
+  });
 }
 
 function renderWardrobe(r) {
@@ -360,9 +509,16 @@ function wardrobeFrame() {
   show('s-wardrobe');
 }
 
+function cacheKey() {
+  try { return WD_KEY + (liff.getDecodedIDToken() || {}).sub; } catch (e) { return ''; }
+}
+function saveCache(r) {
+  const key = cacheKey();
+  try { if (key) { if (r.registered) localStorage.setItem(key, JSON.stringify(r)); else localStorage.removeItem(key); } } catch (e) {}
+}
+
 async function startWardrobe() {
-  let key = '';
-  try { key = WD_KEY + (liff.getDecodedIDToken() || {}).sub; } catch (e) {}
+  const key = cacheKey();
   let cached = null;
   try { cached = key ? JSON.parse(localStorage.getItem(key) || 'null') : null; } catch (e) {}
   if (cached) renderWardrobe(cached);
@@ -377,8 +533,9 @@ async function startWardrobe() {
     if (cached) { $('w-note').textContent = r.error; $('w-note').hidden = false; return; }
     fatal(r.error); return;
   }
-  renderWardrobe(r);
-  try { if (key) { if (r.registered) localStorage.setItem(key, JSON.stringify(r)); else localStorage.removeItem(key); } } catch (e) {}
+  // 書く小窓を開いているあいだに届いたときは、差し替えない（書いている内容が消えないように）
+  if (!$('w-sheet').firstChild) renderWardrobe(r);
+  saveCache(r);
 }
 
 $('stop').onclick = async () => {
