@@ -108,6 +108,10 @@ body.wd #s-error{padding:28px 20px}
 /* プライバシーポリシーへのリンク（4-2） */
 .k a.pp{color:var(--ink);text-underline-offset:3px}
 .wd-pp{text-align:center;font-size:12px;margin:28px 0 0!important}
+/* 靴から頼む（4-4）：開いたカードのいちばん下。押すとお店とのトークが開き、どの靴の話かが入った文章が入力欄に入る */
+.shoe .ask{display:flex;gap:8px;margin-top:6px}
+.shoe .ask button{flex:1;padding:11px 4px;border:1px solid #204127;border-radius:10px;background:#fff;font:inherit;font-size:14px;font-weight:700;color:#204127;cursor:pointer}
+.shoe .ask-note{font-size:11px;color:var(--mute);margin-top:6px}
 .wd-pp a{color:#6c6158;text-underline-offset:3px}
 .sheet .del{background:none;border:0;color:var(--ox);font-size:14px;margin:14px auto 0;display:block;cursor:pointer}
 </style>
@@ -400,6 +404,20 @@ function shoeCard(s, open) {
     });
     more.appendChild(ul);
   }
+  // 靴から頼む（4-4）：お預かり中の靴には出さない
+  if (!s.holding) {
+    const ak = el('div', 'sec');
+    ak.appendChild(el('div', 'sh', 'この靴について'));
+    const row = el('div', 'ask');
+    ASK_KINDS.forEach(k => {
+      const b = el('button', '', k);
+      b.onclick = e => { e.stopPropagation(); askAbout(s, k); };
+      row.appendChild(b);
+    });
+    ak.appendChild(row);
+    ak.appendChild(el('div', 'ask-note', 'お店とのトークが開きます。ひと言添えて送ってください。写真もそのあとに送れます'));
+    more.appendChild(ak);
+  }
   card.appendChild(more);
 
   const foot = el('div', 'foot');
@@ -408,6 +426,15 @@ function shoeCard(s, open) {
   card.appendChild(foot);
   card.onclick = () => card.classList.toggle('open');
   return card;
+}
+
+// ---- 靴から頼む（4-4）。トークの入力欄に「【磨きたい】／No.03 Alden 990 バーガンディ（S0012）」のような文章を入れて開く ----
+// LINE窓口は、この形（【…】で始まり、最後に（靴ID））の文章を見て自動の吹き出しを送る。形を変えるときは LINE窓口の ASK もそろえる
+const ASK_KINDS = ['磨きたい', '修理したい', '相談したい'];
+function askAbout(s, kind) {
+  const name = [s.brand, s.model, s.color].filter(Boolean).join(' ') || 'お預かりした靴';
+  const text = '【' + kind + '】／No.' + String(s.no).padStart(2, '0') + ' ' + name + '（' + s.id + '）\n';
+  location.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(OA_ID) + '/?' + encodeURIComponent(text);
 }
 
 // ---- 書く小窓（段階4-1の②）。保存すると LINE窓口が新しい内容を返すので、そのまま表示を差し替える ----
