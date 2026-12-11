@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShoeRoom 沓 カルテ登録</title>
+<!--
+  沓 靴カルテの登録画面（LINE の中で開く入力画面・LIFF）。
+  誰でも見られる場所（GitHub Pages）に置くので、お客さんの情報・合言葉・鍵はここに書かない。
+  本人の確認は、LINE が発行する本人証明（IDトークン）を LINE窓口が LINE に問い合わせて行う。
+-->
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<style>
+:root{--ink:#1f1915;--mute:#6c6158;--line:#e7e0d8;--panel:#f7f3ee;--leather:#2a1d16;--ox:#8a2432;--oxbg:#f8e9eb;--ok:#2f6b4f}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--panel);line-height:1.7;-webkit-text-size-adjust:100%}
+main{max-width:480px;margin:0 auto;padding:28px 20px 40px}
+.brand{font-size:13px;color:var(--mute);letter-spacing:.08em}
+h1{font-size:22px;margin:4px 0 16px}
+p{margin:0 0 14px}
+.k{color:var(--mute);font-size:14px}
+label{display:block;margin-bottom:16px;font-weight:700;font-size:15px}
+label small{font-weight:400;color:var(--mute);margin-left:6px}
+input{display:block;width:100%;margin-top:6px;padding:12px 14px;font-size:17px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:focus{outline:2px solid var(--leather);outline-offset:1px}
+.btn{display:block;width:100%;padding:14px;font-size:17px;font-weight:700;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;margin-top:12px}
+.btn.main{background:var(--leather);border-color:var(--leather);color:#fff}
+.btn:disabled{opacity:.5}
+.err{background:var(--oxbg);color:var(--ox);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:15px}
+dl{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 8px}
+dt{font-size:13px;color:var(--mute)}
+dd{margin:0 0 10px;font-size:18px;font-weight:700;word-break:break-all}
+dd:last-child{margin-bottom:0}
+.done{font-size:40px;color:var(--ok);margin:8px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">ShoeRoom 沓</div>
+
+  <section id="s-loading">
+    <h1>読み込んでいます…</h1>
+  </section>
+
+  <section id="s-form" hidden>
+    <h1>カルテ登録</h1>
+    <p class="k">靴のお預かりやお渡しのご連絡に使います。入力いただいた内容は、沓のお客さま情報としてのみ使います。</p>
+    <div class="err" id="form-err" hidden></div>
+    <label>お名前<small>フルネーム</small><input id="name" autocomplete="name" maxlength="30"></label>
+    <label>ふりがな<input id="kana" maxlength="40"></label>
+    <label>電話番号<input id="tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></label>
+    <button class="btn main" id="to-confirm">確認する</button>
+  </section>
+
+  <section id="s-confirm" hidden>
+    <h1>この内容でよろしいですか？</h1>
+    <div class="err" id="confirm-err" hidden></div>
+    <dl>
+      <dt>お名前</dt><dd id="c-name"></dd>
+      <dt>ふりがな</dt><dd id="c-kana"></dd>
+      <dt>電話番号</dt><dd id="c-tel"></dd>
+    </dl>
+    <button class="btn main" id="register">登録する</button>
+    <button class="btn" id="back">戻って直す</button>
+  </section>
+
+  <section id="s-done" hidden>
+    <div class="done">✓</div>
+    <h1>カルテに登録しました</h1>
+    <p>ありがとうございます。次回からは、お名前などを伺わずに受付できます。</p>
+    <p class="k">続けて、トーク画面で「カルテに登録しました」を送ってください。</p>
+    <button class="btn main" id="to-talk">トーク画面へ</button>
+  </section>
+
+  <section id="s-registered" hidden>
+    <div class="done">✓</div>
+    <h1>カルテに登録済みです</h1>
+    <p>いつもありがとうございます。</p>
+    <button class="btn" id="close">閉じる</button>
+  </section>
+
+  <section id="s-error" hidden>
+    <h1>うまく開けませんでした</h1>
+    <p id="fatal"></p>
+    <p class="k">お手数ですが、お店の人に声をかけてください。</p>
+  </section>
+</main>
+
+<script>
+// ---- 設定（公開しても困らないものだけ） ----
+const LIFF_ID = 'ここにLIFF ID';                 // LINE Developers の LIFF の画面にある「LIFF ID」
+const API_URL = 'ここにLINE窓口のURL';           // LINE窓口のウェブアプリのURL（/exec で終わるもの）
+const OA_ID   = 'ここに沓のLINE ID';             // 沓のLINE公式アカウントのID（@ から始まるもの）
+const TALK_TEXT = 'カルテに登録しました';
+
+const $ = id => document.getElementById(id);
+let idToken = '';
+let values = { name: '', kana: '', tel: '' };
+
+function show(id) {
+  document.querySelectorAll('main > section').forEach(s => { s.hidden = s.id !== id; });
+  window.scrollTo(0, 0);
+}
+function setErr(id, msg) { const e = $(id); e.textContent = msg || ''; e.hidden = !msg; }
+function fatal(msg) { $('fatal').textContent = msg; show('s-error'); }
+
+async function api(action, extra) {
+  // 本文は text/plain で送る（Apps Script のウェブアプリに、ブラウザから直接送れる形）
+  const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, idToken: idToken }, extra || {})) });
+  return res.json();
+}
+
+// ---- 入力のチェック（LINE窓口と同じ決まり） ----
+function digits(s) { return String(s || '').replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/\D/g, ''); }
+function formatTel(d) {
+  if (d.length === 11) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+  if (/^0265/.test(d)) return d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6);
+  return d;
+}
+function check() {
+  const name = $('name').value.trim();
+  const kana = $('kana').value.trim().replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  const d = digits($('tel').value);
+  if (!name) return 'お名前を入れてください。';
+  if (!kana) return 'ふりがなを入れてください。';
+  if (!/^[ぁ-ゖー・\s　]+$/.test(kana)) return 'ふりがなは、ひらがなで入れてください。';
+  if (!/^0\d{9,10}$/.test(d)) return '電話番号の桁数が合わないようです。もう一度確かめてください。';
+  values = { name: name, kana: kana, tel: formatTel(d) };
+  return '';
+}
+
+$('to-confirm').onclick = () => {
+  const msg = check();
+  setErr('form-err', msg);
+  if (msg) return;
+  $('c-name').textContent = values.name;
+  $('c-kana').textContent = values.kana;
+  $('c-tel').textContent = values.tel;
+  setErr('confirm-err', '');
+  show('s-confirm');
+};
+$('back').onclick = () => show('s-form');
+
+$('register').onclick = async () => {
+  const b = $('register');
+  b.disabled = true; b.textContent = '登録しています…';
+  try {
+    const r = await api('register', values);
+    if (!r.ok) { setErr('confirm-err', r.error); return; }
+    show('s-done');
+    setTimeout(openTalk, 1500);
+  } catch (e) {
+    setErr('confirm-err', '通信がうまくいきませんでした。電波のよいところで、もう一度「登録する」を押してください。');
+  } finally {
+    b.disabled = false; b.textContent = '登録する';
+  }
+};
+
+function openTalk() {
+  location.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(OA_ID) + '/?' + encodeURIComponent(TALK_TEXT);
+}
+$('to-talk').onclick = openTalk;
+$('close').onclick = () => { if (liff.isInClient()) liff.closeWindow(); else window.close(); };
+
+// ---- はじめに ----
+(async () => {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    idToken = liff.getIDToken();
+    if (!idToken) { fatal('LINE の確認ができませんでした。'); return; }
+    const r = await api('status');
+    if (!r.ok) { fatal(r.error); return; }
+    show(r.registered ? 's-registered' : 's-form');
+  } catch (e) {
+    fatal('LINE の中で開けませんでした。');
+  }
+})();
+</script>
+</body>
+</html>
