@@ -254,10 +254,18 @@ $('close3').onclick = closeWin;
 // 速く見せるため、前回の表示をこのスマホ（LINEの中）に覚えておき、開いたらすぐ出す。裏で新しい内容を読み、届いたら差し替える
 const WD_KEY = 'wardrobe:';
 // 靴の色の名前から、カードの上半分を靴の色で塗る（写真の代わりの目印。白は白いカードに埋もれるので薄いベージュ）。前から順に、名前に含まれていれば使う
-const WD_COLORS = [['ダークブラウン', '#4a2e1e'], ['ライトブラウン', '#a0703f'], ['バーガンディ', '#5e1a24'], ['ワイン', '#5e1a24'], ['ボルドー', '#5e1a24'],
-  ['ブラック', '#1a1a1a'], ['黒', '#1a1a1a'], ['ネイビー', '#1f2b44'], ['紺', '#1f2b44'], ['キャメル', '#b07a3f'], ['タン', '#a8743f'],
-  ['ブラウン', '#7a4b2a'], ['茶', '#7a4b2a'], ['グレー', '#8a8a8a'], ['灰', '#8a8a8a'], ['ベージュ', '#d8c4a0'], ['オリーブ', '#6b6a3a'],
-  ['グリーン', '#3f5e3a'], ['緑', '#3f5e3a'], ['ホワイト', '#e2dccd'], ['白', '#e2dccd'], ['レッド', '#9e2b2b'], ['赤', '#9e2b2b']];
+// 英語の名前は小文字で書く（大文字・小文字は区別せずに探す）。「dark brown」のように長い名前を先に置く
+const WD_COLORS = [['ダークブラウン', '#4a2e1e'], ['dark brown', '#4a2e1e'], ['darkbrown', '#4a2e1e'], ['こげ茶', '#4a2e1e'], ['焦げ茶', '#4a2e1e'],
+  ['ライトブラウン', '#a0703f'], ['light brown', '#a0703f'], ['lightbrown', '#a0703f'],
+  ['バーガンディ', '#5e1a24'], ['burgundy', '#5e1a24'], ['ワイン', '#5e1a24'], ['wine', '#5e1a24'], ['ボルドー', '#5e1a24'], ['bordeaux', '#5e1a24'], ['oxblood', '#5e1a24'],
+  ['ブラック', '#1a1a1a'], ['black', '#1a1a1a'], ['黒', '#1a1a1a'],
+  ['ネイビー', '#1f2b44'], ['navy', '#1f2b44'], ['紺', '#1f2b44'],
+  ['キャメル', '#b07a3f'], ['camel', '#b07a3f'], ['タン', '#a8743f'], ['tan', '#a8743f'], ['cognac', '#9a5a2b'], ['コニャック', '#9a5a2b'],
+  ['チョコ', '#4a2e1e'], ['choco', '#4a2e1e'], ['ブラウン', '#7a4b2a'], ['brown', '#7a4b2a'], ['茶', '#7a4b2a'],
+  ['グレー', '#8a8a8a'], ['gray', '#8a8a8a'], ['grey', '#8a8a8a'], ['灰', '#8a8a8a'],
+  ['ベージュ', '#d8c4a0'], ['beige', '#d8c4a0'], ['オリーブ', '#6b6a3a'], ['olive', '#6b6a3a'],
+  ['グリーン', '#3f5e3a'], ['green', '#3f5e3a'], ['緑', '#3f5e3a'],
+  ['ホワイト', '#e2dccd'], ['white', '#e2dccd'], ['白', '#e2dccd'], ['レッド', '#9e2b2b'], ['red', '#9e2b2b'], ['赤', '#9e2b2b']];
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -271,7 +279,7 @@ const jpDate = s => s ? Number(s.slice(0, 4)) + '年' + Number(s.slice(5, 7)) + 
 function shoeCard(s, open) {
   const card = el('div', 'shoe' + (open ? ' open' : ''));
   card.dataset.no = s.no;
-  const c = WD_COLORS.find(x => String(s.color || '').indexOf(x[0]) >= 0);
+  const c = WD_COLORS.find(x => String(s.color || '').toLowerCase().indexOf(x[0]) >= 0);
   if (c) {
     card.classList.add('c');
     card.style.setProperty('--c', c[1]);
