@@ -105,6 +105,10 @@ body.wd #s-error{padding:28px 20px}
 .sheet .cnt{text-align:right;font-size:12px;color:var(--mute);margin:-10px 0 10px}
 .sheet .row2{display:flex;gap:10px}
 .sheet .row2 .btn{margin-top:6px}
+/* プライバシーポリシーへのリンク（4-2） */
+.k a.pp{color:var(--ink);text-underline-offset:3px}
+.wd-pp{text-align:center;font-size:12px;margin:28px 0 0!important}
+.wd-pp a{color:#6c6158;text-underline-offset:3px}
 .sheet .del{background:none;border:0;color:var(--ox);font-size:14px;margin:14px auto 0;display:block;cursor:pointer}
 </style>
 </head>
@@ -118,7 +122,7 @@ body.wd #s-error{padding:28px 20px}
 
   <section id="s-form" hidden>
     <h1>カルテ登録</h1>
-    <p class="k">靴のお預かりやお渡しのご連絡に使います。入力いただいた内容は、沓のお客さま情報としてのみ使います。</p>
+    <p class="k">靴のお預かりやお渡しのご連絡、お手入れのご案内に使います。<br>お預かりした情報の扱いは、<a class="pp" href="https://shoeroom-tou.com/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>をご覧ください。</p>
     <div class="err" id="form-err" hidden></div>
     <label>お名前<small>フルネーム</small><input id="name" autocomplete="name" maxlength="30"></label>
     <label>ふりがな<input id="kana" maxlength="40"></label>
@@ -184,6 +188,7 @@ body.wd #s-error{padding:28px 20px}
         <button class="btn" id="close3">閉じる</button>
       </div>
       <div class="wd-note" id="w-note" hidden></div>
+      <p class="wd-pp"><a href="https://shoeroom-tou.com/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></p>
     </div>
     <div id="w-sheet"></div>
   </section>
