@@ -77,6 +77,12 @@ body.wd #s-error{padding:28px 20px}
 .wd-note{font-size:12px;color:var(--mute);text-align:center;margin-top:6px}
 /* 段階4-1の②：買った時期・この靴の話（開いたときだけ出る） */
 .shoe .more{display:none;margin-top:12px}
+/* 靴の写真（お店が撮った1枚）：閉じているときは左上に小さく、開くと大きく。写真が届くまでは枠ごと出さない */
+.shoe .th{flex:none;width:56px;height:56px;border-radius:10px;object-fit:cover;background:#f3efe6;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.shoe .top .lf{display:flex;gap:12px;align-items:center;min-width:0}
+.shoe.open .top .th{display:none}
+.shoe .big{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#f3efe6;margin:0 0 14px}
+.shoe [data-ph]:not([src]){display:none}
 .shoe.open .more{display:block}
 .shoe .sec{border-top:1px solid #eee8dc;padding-top:10px;margin-top:10px}
 .shoe .sec:first-child{border-top:0;padding-top:0;margin-top:0}
@@ -314,6 +320,11 @@ function shoeCard(s, open) {
     card.style.setProperty('--t', lum < 0.6 ? '#fff' : '#1f1d1a');
   }
   const top = el('div', 'top'), left = el('div');
+  const lf = el('div', 'lf');
+  if (s.photo) {
+    const th = el('img', 'th'); th.alt = ''; th.dataset.ph = s.id;
+    lf.appendChild(th);
+  }
   left.appendChild(el('div', 'no', 'No.' + String(s.no).padStart(2, '0')));
   left.appendChild(el('div', 'name', [s.brand, s.model].filter(Boolean).join(' ') || 'お預かりした靴'));
   const subText = [s.design, s.color, s.material].filter(Boolean).join('・');
@@ -322,7 +333,8 @@ function shoeCard(s, open) {
     sub.appendChild(document.createTextNode(subText));
     left.appendChild(sub);
   }
-  top.appendChild(left);
+  lf.appendChild(left);
+  top.appendChild(lf);
   if (s.holding) top.appendChild(el('div', 'pill hold', 'お預かり中'));
   else if (s.days !== null && s.days !== undefined) {
     const p = el('div', 'pill');
@@ -343,6 +355,10 @@ function shoeCard(s, open) {
 
   // 開いたときだけ出るところ：買った時期・この靴の話（お客さんが書ける）・これまでのご依頼
   const more = el('div', 'more');
+  if (s.photo) {
+    const big = el('img', 'big'); big.alt = ''; big.dataset.ph = s.id;
+    more.appendChild(big);
+  }
   const sb = el('div', 'sec'), sbh = el('div', 'sh');
   sbh.appendChild(el('span', '', '買った時期'));
   const sbBtn = el('button', 'lk', s.bought ? '直す' : '書く');
@@ -479,6 +495,48 @@ function taleSheet(s, t) {
   });
 }
 
+// ---- 靴の写真：一覧のあとに、まだこのスマホにない写真だけを LINE窓口に頼む。届いた写真はこのスマホに覚えておく ----
+const PH_KEY = 'wdphoto:';
+const PH = {}; // 靴ID → { photo: ファイルID, src: 写真 }
+function cachedPhoto(id, photo) {
+  if (PH[id] && PH[id].photo === photo) return PH[id];
+  try {
+    const c = JSON.parse(localStorage.getItem(PH_KEY + id) || 'null');
+    if (c && c.photo === photo) return (PH[id] = c);
+  } catch (e) {}
+  return null;
+}
+function fillPhotos() {
+  document.querySelectorAll('#w-list [data-ph]').forEach(img => {
+    const p = PH[img.dataset.ph];
+    if (p && img.getAttribute('src') !== p.src) img.src = p.src;
+  });
+}
+let photoLoading = false;
+async function loadPhotos(shoes) {
+  const need = [];
+  shoes.forEach(s => {
+    if (!s.photo) { try { localStorage.removeItem(PH_KEY + s.id); } catch (e) {} return; }
+    if (!cachedPhoto(s.id, s.photo)) need.push(s.id);
+  });
+  fillPhotos();
+  if (!need.length || photoLoading) return;
+  photoLoading = true;
+  try {
+    const r = await api('photos', { ids: need });
+    if (!r.ok || !r.photos) return;
+    Object.keys(r.photos).forEach(id => {
+      PH[id] = r.photos[id];
+      try { localStorage.setItem(PH_KEY + id, JSON.stringify(r.photos[id])); } catch (e) {} // 入りきらなければ、覚えずに表示だけ
+    });
+    fillPhotos();
+  } catch (e) {
+    // 写真が読めなくても、一覧はそのまま見られる
+  } finally {
+    photoLoading = false;
+  }
+}
+
 function renderWardrobe(r) {
   if (!r.registered) {
     $('w-hello').textContent = '';
@@ -494,6 +552,8 @@ function renderWardrobe(r) {
   const list = $('w-list');
   list.textContent = '';
   shoes.forEach(s => list.appendChild(shoeCard(s, opened[s.no])));
+  shoes.forEach(s => { if (s.photo) cachedPhoto(s.id, s.photo); });
+  fillPhotos();
   $('w-empty').hidden = !!shoes.length;
   $('w-none').hidden = true;
 }
@@ -536,6 +596,7 @@ async function startWardrobe() {
   // 書く小窓を開いているあいだに届いたときは、差し替えない（書いている内容が消えないように）
   if (!$('w-sheet').firstChild) renderWardrobe(r);
   saveCache(r);
+  if (r.registered) loadPhotos(r.shoes || []);
 }
 
 $('stop').onclick = async () => {
