@@ -80,6 +80,22 @@ dd:last-child{margin-bottom:0}
     <button class="btn" id="close">閉じる</button>
   </section>
 
+  <section id="s-stop" hidden>
+    <h1>今後のお知らせを止めますか？</h1>
+    <div class="err" id="stop-err" hidden></div>
+    <p><span id="st-name"></span>さま、いつもありがとうございます。</p>
+    <p>止めると、靴のお手入れどきのご案内をお送りしなくなります。ご依頼いただいた靴の仕上がりのご連絡などは、これまでどおりお送りします。</p>
+    <button class="btn main" id="stop">止める</button>
+    <button class="btn" id="stop-cancel">止めずに閉じる</button>
+  </section>
+
+  <section id="s-stopped" hidden>
+    <div class="done">✓</div>
+    <h1>承知しました</h1>
+    <p>今後のお知らせはお送りしません。またお手入れが必要なときは、いつでもトークでお声がけください。</p>
+    <button class="btn" id="close2">閉じる</button>
+  </section>
+
   <section id="s-error" hidden>
     <h1>うまく開けませんでした</h1>
     <p id="fatal"></p>
@@ -95,6 +111,12 @@ const OA_ID   = '@038omzdg';             // 沓のLINE公式アカウントのID
 const TALK_TEXT = 'カルテに登録しました';
 
 const $ = id => document.getElementById(id);
+// 声かけの［お知らせを止める］から開いたとき（…?mode=stop）。LINEが開くときに一度「liff.state」に包むので、そちらも見る
+const MODE = (() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('mode')) return q.get('mode');
+  return new URLSearchParams((q.get('liff.state') || '').replace(/^[^?]*\?/, '')).get('mode') || '';
+})();
 let idToken = '';
 let values = { name: '', kana: '', tel: '' };
 
@@ -162,7 +184,34 @@ function openTalk() {
   location.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(OA_ID) + '/?' + encodeURIComponent(TALK_TEXT);
 }
 $('to-talk').onclick = openTalk;
-$('close').onclick = () => { if (liff.isInClient()) liff.closeWindow(); else window.close(); };
+function closeWin() { if (liff.isInClient()) liff.closeWindow(); else window.close(); }
+$('close').onclick = closeWin;
+$('close2').onclick = closeWin;
+$('stop-cancel').onclick = closeWin;
+
+$('stop').onclick = async () => {
+  const b = $('stop');
+  b.disabled = true; b.textContent = '止めています…';
+  try {
+    const r = await api('stop');
+    if (!r.ok) { setErr('stop-err', r.error); return; }
+    show('s-stopped');
+  } catch (e) {
+    setErr('stop-err', '通信がうまくいきませんでした。電波のよいところで、もう一度「止める」を押してください。');
+  } finally {
+    b.disabled = false; b.textContent = '止める';
+  }
+};
+
+// 止める画面のはじめ（来店は記録しない）
+async function startStop() {
+  const r = await api('stopInfo');
+  if (!r.ok) { fatal(r.error); return; }
+  if (!r.registered) { fatal('このLINEはカルテに登録されていないため、お知らせは届きません。'); return; }
+  if (r.stopped) { show('s-stopped'); return; }
+  $('st-name').textContent = r.name || 'お客';
+  show('s-stop');
+}
 
 // ---- はじめに ----
 (async () => {
@@ -171,6 +220,7 @@ $('close').onclick = () => { if (liff.isInClient()) liff.closeWindow(); else win
     if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
     idToken = liff.getIDToken();
     if (!idToken) { fatal('LINE の確認ができませんでした。'); return; }
+    if (MODE === 'stop') { await startStop(); return; }
     const r = await api('status');
     if (!r.ok) { fatal(r.error); return; }
     if (r.registered) $('r-name').textContent = r.name || 'お客'; // お名前は文字として入れる（画面の部品として読まれないように）
