@@ -33,6 +33,19 @@ dd{margin:0 0 10px;font-size:18px;font-weight:700;word-break:break-all}
 dd:last-child{margin-bottom:0}
 .done{font-size:40px;color:var(--ok);margin:8px 0}
 [hidden]{display:none!important}
+/* The Shoe Wardrobe（段階4-1） */
+.wt{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:26px;letter-spacing:.02em;margin:4px 0 0}
+.wt-sub{font-size:13px;color:var(--mute);letter-spacing:.2em;margin-bottom:20px}
+.shoe{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 16px 10px;margin-bottom:14px}
+.shoe h2{font-size:18px;margin:0;line-height:1.4}
+.shoe .sub{color:var(--mute);font-size:14px}
+.since{margin:10px 0 2px;font-size:14px;color:var(--mute)}
+.since b{font-size:22px;color:var(--ink);margin:0 2px}
+.hold{display:inline-block;background:#f1e6da;color:#7a4b22;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700}
+ul.hist{list-style:none;padding:0;margin:10px 0 0;border-top:1px solid var(--line)}
+ul.hist li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+ul.hist li:last-child{border-bottom:0}
+ul.hist .d{display:block;font-size:13px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -94,6 +107,22 @@ dd:last-child{margin-bottom:0}
     <h1>承知しました</h1>
     <p>今後のお知らせはお送りしません。またお手入れが必要なときは、いつでもトークでお声がけください。</p>
     <button class="btn" id="close2">閉じる</button>
+  </section>
+
+  <section id="s-wardrobe" hidden>
+    <h1 class="wt">The Shoe Wardrobe</h1>
+    <div class="wt-sub">靴の記録</div>
+    <p><span id="w-name"></span>さまの靴</p>
+    <div id="w-list"></div>
+    <p class="k" id="w-empty" hidden>まだ靴の記録はありません。ご依頼いただいた靴が、ここに並んでいきます。</p>
+  </section>
+
+  <section id="s-wnone" hidden>
+    <h1 class="wt">The Shoe Wardrobe</h1>
+    <div class="wt-sub">靴の記録</div>
+    <p>靴を愛し大切に履きつづけることは、ささやかだけれど、豊かなことだと思います。<br>その歩みを、ここに残していきませんか。</p>
+    <p class="k">ご依頼いただいた靴の手入れや修理の記録が、このページに並んでいきます。<br>まずはお気軽に、トークでご相談ください。</p>
+    <button class="btn" id="close3">閉じる</button>
   </section>
 
   <section id="s-error" hidden>
@@ -188,6 +217,54 @@ function closeWin() { if (liff.isInClient()) liff.closeWindow(); else window.clo
 $('close').onclick = closeWin;
 $('close2').onclick = closeWin;
 $('stop-cancel').onclick = closeWin;
+$('close3').onclick = closeWin;
+
+// ---- The Shoe Wardrobe（…?mode=wardrobe。来店は記録しない） ----
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text; // お客さんの情報は文字として入れる（画面の部品として読まれないように）
+  return e;
+}
+function jpDate(s) { return s ? Number(s.slice(0, 4)) + '年' + Number(s.slice(5, 7)) + '月' + Number(s.slice(8, 10)) + '日' : ''; }
+
+async function startWardrobe() {
+  document.title = 'The Shoe Wardrobe ｜ ShoeRoom 沓';
+  const r = await api('wardrobe');
+  if (!r.ok) { fatal(r.error); return; }
+  if (!r.registered) { show('s-wnone'); return; }
+  $('w-name').textContent = r.name || 'お客';
+  const list = $('w-list');
+  list.textContent = '';
+  (r.shoes || []).forEach(s => {
+    const card = el('div', 'shoe');
+    const title = [s.brand, s.model].filter(Boolean).join(' ') || 'お預かりした靴';
+    card.appendChild(el('h2', '', title));
+    const sub = [s.design, s.color, s.material].filter(Boolean).join('・');
+    if (sub) card.appendChild(el('div', 'sub', sub));
+    if (s.holding) {
+      const p = el('div', 'since'); p.appendChild(el('span', 'hold', 'お預かり中')); card.appendChild(p);
+    } else if (s.days !== null && s.days !== undefined) {
+      const p = el('div', 'since');
+      if (s.days === 0) p.appendChild(document.createTextNode('今日お手入れしました'));
+      else { p.appendChild(document.createTextNode('前回のお手入れから')); p.appendChild(el('b', '', String(s.days))); p.appendChild(document.createTextNode('日')); }
+      card.appendChild(p);
+    }
+    if (s.history && s.history.length) {
+      const ul = el('ul', 'hist');
+      s.history.forEach(h => {
+        const li = el('li');
+        li.appendChild(el('span', 'd', jpDate(h.date) + (h.holding ? '　お預かり中' : '')));
+        li.appendChild(document.createTextNode(h.menus.join('・')));
+        ul.appendChild(li);
+      });
+      card.appendChild(ul);
+    }
+    list.appendChild(card);
+  });
+  $('w-empty').hidden = !!(r.shoes && r.shoes.length);
+  show('s-wardrobe');
+}
 
 $('stop').onclick = async () => {
   const b = $('stop');
@@ -221,6 +298,7 @@ async function startStop() {
     idToken = liff.getIDToken();
     if (!idToken) { fatal('LINE の確認ができませんでした。'); return; }
     if (MODE === 'stop') { await startStop(); return; }
+    if (MODE === 'wardrobe') { await startWardrobe(); return; }
     const r = await api('status');
     if (!r.ok) { fatal(r.error); return; }
     if (r.registered) $('r-name').textContent = r.name || 'お客'; // お名前は文字として入れる（画面の部品として読まれないように）
