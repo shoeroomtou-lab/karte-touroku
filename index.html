@@ -68,15 +68,16 @@ dd:last-child{margin-bottom:0}
   <section id="s-done" hidden>
     <div class="done">✓</div>
     <h1>カルテに登録しました</h1>
-    <p>ありがとうございます。次回からは、お名前などを伺わずに受付できます。</p>
+    <p>ありがとうございます。お店の画面にカルテを開きました。次回からは、このQRを読み取るだけで受付できます。</p>
     <p class="k">続けて、トーク画面で「カルテに登録しました」を送ってください。</p>
     <button class="btn main" id="to-talk">トーク画面へ</button>
   </section>
 
   <section id="s-registered" hidden>
     <div class="done">✓</div>
-    <h1>カルテに登録済みです</h1>
-    <p>いつもありがとうございます。</p>
+    <h1><span id="r-name"></span>さま、いつもありがとうございます</h1>
+    <p>お店の画面にカルテを開きました。</p>
+    <p class="k">この画面は閉じてかまいません。</p>
     <button class="btn" id="close">閉じる</button>
   </section>
 
@@ -148,6 +149,7 @@ $('register').onclick = async () => {
   try {
     const r = await api('register', values);
     if (!r.ok) { setErr('confirm-err', r.error); return; }
+    if (r.already) { $('r-name').textContent = r.name || 'お客'; show('s-registered'); return; }
     show('s-done');
     setTimeout(openTalk, 1500);
   } catch (e) {
@@ -172,6 +174,7 @@ $('close').onclick = () => { if (liff.isInClient()) liff.closeWindow(); else win
     if (!idToken) { fatal('LINE の確認ができませんでした。'); return; }
     const r = await api('status');
     if (!r.ok) { fatal(r.error); return; }
+    if (r.registered) $('r-name').textContent = r.name || 'お客'; // お名前は文字として入れる（画面の部品として読まれないように）
     show(r.registered ? 's-registered' : 's-form');
   } catch (e) {
     fatal('LINE の中で開けませんでした。');
