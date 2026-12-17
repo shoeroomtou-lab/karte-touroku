@@ -107,6 +107,8 @@ body.wd #s-error{padding:28px 20px}
 .sheet .row2 .btn{margin-top:6px}
 /* プライバシーポリシーへのリンク（4-2） */
 .k a.pp{color:var(--ink);text-underline-offset:3px}
+a.btn{text-align:center;text-decoration:none;box-sizing:border-box}
+.wd-sample{font-size:13px;color:var(--mute);text-align:center;margin:0 0 16px!important}
 .wd-pp{text-align:center;font-size:12px;margin:28px 0 0!important}
 /* 靴から頼む（4-4）：開いたカードのいちばん下。押すとお店とのトークが開き、どの靴の話かが入った文章が入力欄に入る */
 .shoe .ask{display:flex;gap:8px;margin-top:6px}
@@ -184,11 +186,13 @@ body.wd #s-error{padding:28px 20px}
       <div class="wd-hello" id="w-hello"></div>
     </div>
     <div class="wd-list">
+      <p class="wd-sample" id="w-sample" hidden>ご依頼いただいた靴は、このように記録が残ります。<br>靴のカードを押すと、くわしい記録が開きます。</p>
       <div id="w-list"><div class="shoe ghost"></div><div class="shoe ghost"></div></div>
       <p class="k" id="w-empty" hidden>まだ靴の記録はありません。ご依頼いただいた靴が、ここに並んでいきます。</p>
       <div id="w-none" hidden>
         <p>靴を愛し大切に履きつづけることは、ささやかだけれど、豊かなことだと思います。<br>その歩みを、ここに残していきませんか。</p>
         <p class="k">ご依頼いただいた靴の手入れや修理の記録が、このページに並んでいきます。<br>まずはお気軽に、トークでご相談ください。</p>
+        <a class="btn main" href="?mode=sample">見本を見る</a>
         <button class="btn" id="close3">閉じる</button>
       </div>
       <div class="wd-note" id="w-note" hidden></div>
@@ -432,6 +436,7 @@ function shoeCard(s, open) {
 // LINE窓口は、この形（【…】で始まり、最後に（靴ID））の文章を見て自動の吹き出しを送る。形を変えるときは LINE窓口の ASK もそろえる
 const ASK_KINDS = ['磨きたい', '修理したい', '相談したい'];
 function askAbout(s, kind) {
+  if (MODE === 'sample') { sampleSheet(s); return; }
   const name = [s.brand, s.model, s.color].filter(Boolean).join(' ') || 'お預かりした靴';
   const text = '【' + kind + '】／No.' + String(s.no).padStart(2, '0') + ' ' + name + '（' + s.id + '）\n';
   location.href = 'https://line.me/R/oaMessage/' + encodeURIComponent(OA_ID) + '/?' + encodeURIComponent(text);
@@ -484,6 +489,7 @@ async function wdSend(btn, err, action, data, busyText) {
   }
 }
 function boughtSheet(s) {
+  if (MODE === 'sample') { sampleSheet(s); return; }
   openSheet('買った時期', s, (sh, err) => {
     const lab = el('label', '', 'いつ・どんなときに');
     const inp = el('input');
@@ -496,6 +502,7 @@ function boughtSheet(s) {
   });
 }
 function taleSheet(s, t) {
+  if (MODE === 'sample') { sampleSheet(s); return; }
   openSheet(t ? '話を直す' : 'この靴の話を書く', s, (sh, err) => {
     const lab = el('label', '', '思い出・エピソード');
     const ta = el('textarea');
@@ -655,8 +662,38 @@ async function startStop() {
   show('s-stop');
 }
 
+// ---- 見本のワードローブ（…?mode=sample）。LINEの確認はせず、カルテも読まない。中身はこのページに書いた2足だけ ----
+// 見本の靴は店主の靴（実在のお客さんの情報は入れない）。写真は同じフォルダの sample-1.jpg・sample-2.jpg（800ピクセル四方）
+const SAMPLE_SHOES = [
+  { id: 'SAMPLE1', no: 1, brand: 'FRANCESCO BENIGNO', model: '', design: 'ブラインドブローグ', color: 'Brown', material: '', photo: 'sample-1.jpg',
+    care: '2026-07-11', history: [{ date: '2026-07-11', menus: ['磨き'] }, { date: '2026-03-14', menus: ['磨き', 'ヒールレザー'] }] },
+  { id: 'SAMPLE2', no: 2, brand: 'Gaziano & Girling', model: 'ROTHSCHILD', design: 'フルブローグ', color: 'Black', material: '', photo: 'sample-2.jpg',
+    care: '2026-09-26', history: [{ date: '2026-09-26', menus: ['磨き'] }, { date: '2026-04-18', menus: ['染め替え'] }, { date: '2025-11-08', menus: ['磨き'] }] }
+];
+function sampleSheet(s) {
+  openSheet('見本のため操作できません', s, sh => {
+    sh.appendChild(el('p', 'k', 'ご自身の靴の記録では、買った時期や靴の話を書いたり、お店にご相談したりできます。'));
+    const b = el('button', 'btn', '閉じる');
+    b.onclick = closeSheet;
+    sh.appendChild(b);
+  });
+}
+function startSample() {
+  document.title = 'The Shoe Wardrobe 見本 ｜ ShoeRoom 沓';
+  const t = new Date(todayYmd()).getTime();
+  // 「前回のお手入れから」は開いた日から毎回数え直す（見本が古く見えないように、日付は固定のまま日数だけ進む）
+  const shoes = SAMPLE_SHOES
+    .map(s => Object.assign({}, s, { days: Math.max(0, Math.round((t - new Date(s.care).getTime()) / 86400000)) }))
+    .sort((a, b) => a.days - b.days);
+  shoes.forEach(s => { PH[s.id] = { photo: s.photo, src: s.photo }; });
+  renderWardrobe({ registered: true, name: '', shoes: shoes });
+  $('w-hello').textContent = '見本　' + shoes.length + '足';
+  $('w-sample').hidden = false;
+}
+
 // ---- はじめに ----
 (async () => {
+  if (MODE === 'sample') { wardrobeFrame(); startSample(); return; } // 見本はLINEの確認をしない
   if (MODE === 'wardrobe') wardrobeFrame(); // LINEの確認を待たずに、ページの形を先に出す
   try {
     await liff.init({ liffId: LIFF_ID });
