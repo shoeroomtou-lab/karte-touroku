@@ -128,7 +128,7 @@ a.btn{text-align:center;text-decoration:none;box-sizing:border-box}
 
   <section id="s-form" hidden>
     <h1>カルテ登録</h1>
-    <p class="k">靴のお預かりやお渡しのご連絡、お手入れのご案内に使います。<br>お預かりした情報の扱いは、<a class="pp" href="https://shoeroom-tou.com/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>をご覧ください。</p>
+    <p class="k"><span id="form-lead">靴のお預かりやお渡しのご連絡、お手入れのご案内に使います。</span><br>お預かりした情報の扱いは、<a class="pp" href="https://shoeroom-tou.com/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>をご覧ください。</p>
     <div class="err" id="form-err" hidden></div>
     <label>お名前<small>フルネーム</small><input id="name" autocomplete="name" maxlength="30"></label>
     <label>ふりがな<input id="kana" maxlength="40"></label>
@@ -161,6 +161,23 @@ a.btn{text-align:center;text-decoration:none;box-sizing:border-box}
     <h1><span id="r-name"></span>さま、いつもありがとうございます</h1>
     <p class="k">カルテに登録済みです。お店の画面にカルテを開きました。</p>
     <button class="btn" id="close">閉じる</button>
+  </section>
+
+  <!-- 郵送のお客さん（…?mode=yuso&k=合言葉）。お名前は出さない（リンクが人に転送されても名前が見えないように） -->
+  <section id="s-yuso" hidden>
+    <h1>カルテ登録</h1>
+    <div class="err" id="yuso-err" hidden></div>
+    <p>ShoeRoom 沓のカルテと、このLINEをつなぎます。</p>
+    <p class="k">お預かりした靴の記録とご連絡を、このLINEでお届けするための登録です。<br>お預かりした情報の扱いは、<a class="pp" href="https://shoeroom-tou.com/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>をご覧ください。</p>
+    <button class="btn main" id="yuso-link">つなぐ</button>
+  </section>
+
+  <section id="s-yuso-done" hidden>
+    <div class="done">✓</div>
+    <h1 id="yd-title">ご登録ありがとうございます</h1>
+    <p id="yd-text">お預かりした靴の明細や仕上がりのご連絡は、このLINEにお届けします。</p>
+    <a class="btn main" href="?mode=wardrobe">靴の記録を見る</a>
+    <button class="btn" id="close4">閉じる</button>
   </section>
 
   <section id="s-stop" hidden>
@@ -204,7 +221,7 @@ a.btn{text-align:center;text-decoration:none;box-sizing:border-box}
   <section id="s-error" hidden>
     <h1>うまく開けませんでした</h1>
     <p id="fatal"></p>
-    <p class="k">お手数ですが、お店の人に声をかけてください。</p>
+    <p class="k" id="fatal-ask">お手数ですが、お店の人に声をかけてください。</p>
   </section>
 </main>
 
@@ -222,6 +239,13 @@ const MODE = (() => {
   if (q.get('mode')) return q.get('mode');
   return new URLSearchParams((q.get('liff.state') || '').replace(/^[^?]*\?/, '')).get('mode') || '';
 })();
+// 郵送のリンクの合言葉（…?mode=yuso&k=…）。LINEが開くときに「liff.state」に包むので、そちらも見る
+const KEY = (() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('k')) return q.get('k');
+  return new URLSearchParams((q.get('liff.state') || '').replace(/^[^?]*\?/, '')).get('k') || '';
+})();
+const YUSO = MODE === 'yuso';
 let idToken = '';
 let values = { name: '', kana: '', tel: '' };
 
@@ -273,8 +297,9 @@ $('register').onclick = async () => {
   const b = $('register');
   b.disabled = true; b.textContent = '登録しています…';
   try {
-    const r = await api('register', values);
+    const r = await api('register', Object.assign({ mode: YUSO ? 'yuso' : '' }, values));
     if (!r.ok) { setErr('confirm-err', r.error); return; }
+    if (YUSO) { yusoDone(!!r.already, r.name); return; } // 郵送の方はトークを開かない（すでにトークでやりとりしているため）
     if (r.already) { $('r-name').textContent = r.name || 'お客'; show('s-registered'); return; }
     show('s-done');
     setTimeout(openTalk, 1500);
@@ -294,6 +319,43 @@ $('close').onclick = closeWin;
 $('close2').onclick = closeWin;
 $('stop-cancel').onclick = closeWin;
 $('close3').onclick = closeWin;
+$('close4').onclick = closeWin;
+
+// ---- 郵送のお客さん（…?mode=yuso&k=合言葉）。家で開くので来店は記録しない ----
+const YUSO_ASK = 'お手数ですが、トークでお知らせください。';
+function yusoDone(already, name) {
+  if (already) {
+    $('yd-title').textContent = (name || 'お客') + 'さま、カルテに登録済みです'; // 文字として入れる
+    $('yd-text').textContent = 'お預かりした靴の明細や仕上がりのご連絡は、このLINEにお届けします。';
+  }
+  show('s-yuso-done');
+}
+async function startYuso() {
+  $('fatal-ask').textContent = YUSO_ASK;
+  const r = await api('yusoInfo', { k: KEY, mode: 'yuso' });
+  if (!r.ok) { fatal(r.error.replace(YUSO_ASK, '')); return; }
+  if (r.registered) { yusoDone(true, r.name); return; }
+  if (r.conflict) { fatal('このLINEは、すでに別のカルテとつながっています。'); return; }
+  if (r.expired) { fatal('リンクの期限が切れています。'); return; }
+  if (r.noKey) { // 合言葉のないリンク：今までどおり名前・ふりがな・電話番号で登録する
+    $('form-lead').textContent = 'お預かりした靴の記録とご連絡を、このLINEでお届けするための登録です。';
+    show('s-form'); return;
+  }
+  show('s-yuso');
+}
+$('yuso-link').onclick = async () => {
+  const b = $('yuso-link');
+  b.disabled = true; b.textContent = 'つないでいます…';
+  try {
+    const r = await api('yusoLink', { k: KEY, mode: 'yuso' });
+    if (!r.ok) { fatal(r.error.replace(YUSO_ASK, '')); return; }
+    yusoDone(!!r.already, r.name);
+  } catch (e) {
+    setErr('yuso-err', '通信がうまくいきませんでした。電波のよいところで、もう一度「つなぐ」を押してください。');
+  } finally {
+    b.disabled = false; b.textContent = 'つなぐ';
+  }
+};
 
 // ---- The Shoe Wardrobe（…?mode=wardrobe。来店は記録しない） ----
 // 速く見せるため、前回の表示をこのスマホ（LINEの中）に覚えておき、開いたらすぐ出す。裏で新しい内容を読み、届いたら差し替える
@@ -711,11 +773,13 @@ function startSample() {
     if (!idToken) { fatal('LINE の確認ができませんでした。'); return; }
     if (MODE === 'stop') { await startStop(); return; }
     if (MODE === 'wardrobe') { await startWardrobe(); return; }
+    if (YUSO) { await startYuso(); return; }
     const r = await api('status');
     if (!r.ok) { fatal(r.error); return; }
     if (r.registered) $('r-name').textContent = r.name || 'お客'; // お名前は文字として入れる（画面の部品として読まれないように）
     show(r.registered ? 's-registered' : 's-form');
   } catch (e) {
+    if (YUSO) $('fatal-ask').textContent = YUSO_ASK;
     fatal('LINE の中で開けませんでした。');
   }
 })();
