@@ -664,12 +664,20 @@ async function startStop() {
 
 // ---- 見本のワードローブ（…?mode=sample）。LINEの確認はせず、カルテも読まない。中身はこのページに書いた2足だけ ----
 // 見本の靴は店主の靴（実在のお客さんの情報は入れない）。写真は同じフォルダの sample-1.jpg・sample-2.jpg（800ピクセル四方）
+// 日付は「開いた日から何日前か」で持つ（ago）。いつ開いても「前回のお手入れから」は同じ日数（No.01 97日・No.02 52日。2026-12-17 店主と決定）で、日付のほうが開いた日に合わせて動く
+// 「前回のお手入れから」は、いちばん新しい記録（ago がいちばん小さいもの）から数える
 const SAMPLE_SHOES = [
   { id: 'SAMPLE1', no: 1, brand: 'FRANCESCO BENIGNO', model: '', design: 'ブラインドブローグ', color: 'Brown', material: '', photo: 'sample-1.jpg',
-    care: '2026-07-11', history: [{ date: '2026-07-11', menus: ['磨き'] }, { date: '2026-03-14', menus: ['磨き', 'ヒールレザー'] }] },
+    history: [{ ago: 97, menus: ['磨き'] }, { ago: 97 + 119, menus: ['磨き', 'ヒールレザー'] }] },
   { id: 'SAMPLE2', no: 2, brand: 'Gaziano & Girling', model: 'ROTHSCHILD', design: 'フルブローグ', color: 'Black', material: '', photo: 'sample-2.jpg',
-    care: '2026-09-26', history: [{ date: '2026-09-26', menus: ['磨き'] }, { date: '2026-04-18', menus: ['染め替え'] }, { date: '2025-11-08', menus: ['磨き'] }] }
+    history: [{ ago: 52, menus: ['磨き'] }, { ago: 52 + 161, menus: ['染め替え'] }, { ago: 52 + 161 + 161, menus: ['磨き'] }] }
 ];
+// 今日から n 日前の日付（例：2026-10-26）
+function daysAgoYmd(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 function sampleSheet(s) {
   openSheet('見本のため操作できません', s, sh => {
     sh.appendChild(el('p', 'k', 'ご自身の靴の記録では、買った時期や靴の話を書いたり、お店にご相談したりできます。'));
@@ -680,10 +688,11 @@ function sampleSheet(s) {
 }
 function startSample() {
   document.title = 'The Shoe Wardrobe 見本 ｜ ShoeRoom 沓';
-  const t = new Date(todayYmd()).getTime();
-  // 「前回のお手入れから」は開いた日から毎回数え直す（見本が古く見えないように、日付は固定のまま日数だけ進む）
   const shoes = SAMPLE_SHOES
-    .map(s => Object.assign({}, s, { days: Math.max(0, Math.round((t - new Date(s.care).getTime()) / 86400000)) }))
+    .map(s => Object.assign({}, s, {
+      days: s.history[0].ago,
+      history: s.history.map(h => ({ date: daysAgoYmd(h.ago), menus: h.menus }))
+    }))
     .sort((a, b) => a.days - b.days);
   shoes.forEach(s => { PH[s.id] = { photo: s.photo, src: s.photo }; });
   renderWardrobe({ registered: true, name: '', shoes: shoes });
